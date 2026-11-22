@@ -55,9 +55,9 @@
       prompt: `<p>For (a–b), compare constant LR, 5%/10%/20%/50% warmup–stable–decay (WSD), and linear decay. The WSD percentage is the fraction of post-warmup updates spent linearly decaying to zero. Keep other defaults fixed; average terminal validation loss over three matched seeds.</p><p>Choose one schedule per row (2 points each). Any choice within 0.001 of the best mean earns full credit. Otherwise, award 1 point in (a) for an immediately neighboring schedule column in that row (no wrapping), and in (b) for the next-lowest loss after excluding all full-credit answers in that row.</p>`,
       rows: [
         ...scheduleRows("a", [[5],[5],[4],[3],[2,3]], [[4],[4],[3,5],[2,4],[1,4]]).map((row, i) => i ? row : { ...row, before: `<h3>(a) Default LR (10 points).</h3><p>Schedule choice at a fixed learning rate.</p><p>Fix peak LR to 0.003. Which schedule is best at each horizon?</p>` }),
-        ...scheduleRows("b", [[1,2],[1,3],[1,2],[1],[0,1]], [[],[2],[0],[0],[3]]).map((row, i) => i ? row : { ...row, partialPending: [3,4], before: tex`<h3>(b) Tuned LR (10 points).</h3><p>Schedule choice after learning-rate tuning.</p><p>For each schedule and horizon, select the LR with the lowest three-seed mean over $\{0.0001,0.0003,0.001,0.003,0.01\}$. Which schedule is best after tuning?</p>` }),
+        ...scheduleRows("b", [[1,2],[1,3],[1,2],[1],[0,1]], [[3],[2],[0],[0],[3]]).map((row, i) => i ? row : { ...row, before: tex`<h3>(b) Tuned LR (10 points).</h3><p>Schedule choice after learning-rate tuning.</p><p>For each schedule and horizon, select the LR with the lowest three-seed mean over $\{0.0001,0.0003,0.001,0.003,0.01\}$. Which schedule is best after tuning?</p>` }),
       ],
-      explanation: `<p><strong>Full-credit answers:</strong> (a) 16: Linear; 32: Linear; 64: 50% WSD; 128: 20% WSD; 256: 10% or 20% WSD. (b) 16: 5% or 10% WSD; 32: 5% or 20% WSD; 64: 5% or 10% WSD; 128: 5% WSD; 256: Constant or 5% WSD.</p><p>At the default LR, constant and WSD schedules are disadvantaged at short horizons. At longer horizons, linear decay overfits while WSD retains a higher LR for longer. After tuning the LR separately, a short decay phase often performs best.</p><p>Part (a) gives 1 point to an adjacent schedule column after excluding full-credit choices. Part (b) uses the next-lowest loss instead of column adjacency.</p>`,
+      explanation: `<p><strong>Full-credit answers:</strong> (a) 16: Linear; 32: Linear; 64: 50% WSD; 128: 20% WSD; 256: 10% or 20% WSD. (b) 16: 5% or 10% WSD; 32: 5% or 20% WSD; 64: 5% or 10% WSD; 128: 5% WSD; 256: Constant or 5% WSD.</p><p>At the default LR, constant and WSD schedules are disadvantaged at short horizons. At longer horizons, linear decay overfits while WSD retains a higher LR for longer. After tuning the LR separately, a short decay phase often performs best.</p><p>Part (a) gives 1 point to an adjacent schedule column after excluding full-credit choices. Part (b) uses the next-lowest loss instead of column adjacency. At 16 epochs, 20% WSD earns 1 point (NLL 1.261187); 50% WSD earns 0 (1.261247).</p>`,
     },
     {
       id: "q5", title: "Optimization", difficulty: "Medium", points: 12, rationaleParts: ["(a)", "(b)"],
@@ -87,7 +87,7 @@
     {
       id: "q7", title: "Rank the packages", difficulty: "Hard", points: 12, noRationale: true,
       prompt: `<p>Ranking the six selected intervention packages.</p><p>We construct one package from each question. Rank the interventions from lowest loss to highest loss. This question does not allow any rationales, since they would be equivalent to previous parts.</p><p>Apply each package separately to the default recipe, using single-model terminal validation loss. Use all 30k target sequences; retain each question’s stated tuning and horizon choices.</p>` + table(["Package","Intervention"], [["Q1","Best MoE expert count: the best choice from Q1(a)."],["Q2","Attention dropout with probability 0.05."],["Q3","Related-DNA pretrained initialization, then full fine-tuning on all 30k target sequences for 16 passes with tuned LR."],["Q4","Sweep LR, epoch count, and LR schedule: the best choice across Q4(b)."],["Q5","The best LR-tuned optimizer from Q5(b)."],["Q6","Sweep LR for constant, linear, and constant with EMA at 32 or 256 epochs: the best choice from Q6(b)."]]) + `<p>Write package numbers 1–6 and only &lt; or &gt;. For this problem, rank the numerical mean losses strictly; there is no equality option or 0.001 tie rule.</p>`,
-      rows: [{ id: "q7a", kind: "ranking", label: "Lowest to highest mean loss", items: ["1","2","3","4","5","6"], correctOrder: ["3","6","4","2","5","1"], exact: 12 }],
+      rows: [{ id: "q7a", kind: "ranking", label: "Lowest to highest mean loss", items: ["1","2","3","4","5","6"], correctOrder: ["3","6","4","2","5","1"], exact: 12, pairPoints: 0.8 }],
       explanation: `<p><strong>Answer:</strong> 3 &lt; 6 &lt; 4 &lt; 2 &lt; 5 &lt; 1.</p><p>From best to worst: related-DNA pretraining with full fine-tuning; the best tuned EMA/schedule/horizon recipe; the best tuned LR schedule and horizon; attention dropout; the best LR-tuned optimizer; and the best MoE expert count, which is dense d8 here.</p>`,
     },
   ];
@@ -128,7 +128,8 @@
     if (group.rows[0].kind === "ranking") {
       const row = group.rows[0];
       const names = row.items.join(", ");
-      return `${introduction}<fieldset class="quiz-part" id="row-${row.id}"><legend class="quiz-part-title">${row.label}</legend><label for="ranking-${row.id}">Use ${names} once each, separated by &lt; or &gt;. Use one direction throughout; no equality option.</label><input class="quiz-ranking-input" id="ranking-${row.id}" type="text" name="${row.id}" placeholder="${row.items.join(" &lt; ")}" autocomplete="off" spellcheck="false" required /><p class="quiz-scoring-note">The complete correct ranking earns ${row.exact} points. Equivalent reversed chains are accepted.</p></fieldset>`;
+      const scoring = row.pairPoints ? `Each of the 15 correctly ordered package pairs earns ${row.pairPoints} points.` : `The complete correct ranking earns ${row.exact} points.`;
+      return `${introduction}<fieldset class="quiz-part" id="row-${row.id}"><legend class="quiz-part-title">${row.label}</legend><label for="ranking-${row.id}">Use ${names} once each, separated by &lt; or &gt;. Use one direction throughout; no equality option.</label><input class="quiz-ranking-input" id="ranking-${row.id}" type="text" name="${row.id}" placeholder="${row.items.join(" &lt; ")}" autocomplete="off" spellcheck="false" required /><p class="quiz-scoring-note">${scoring} Equivalent reversed chains are accepted.</p></fieldset>`;
     }
     if (group.rows.length === 1) {
       const row = group.rows[0];
@@ -232,26 +233,29 @@
 
   function gradeQuestion(question) {
     let points = 0;
-    let pending = 0;
     const details = [];
     question.rows.forEach((row) => {
       if (row.kind === "ranking") {
         const ranks = parseRanking(form.elements.namedItem(row.id).value, row);
         const correct = row.correctOrder.every((name, i) => ranks[name] === i);
-        const earned = correct ? row.exact : 0;
+        let correctPairs = 0;
+        if (row.pairPoints) {
+          row.correctOrder.forEach((a, i) => {
+            row.correctOrder.slice(i + 1).forEach(b => { if (ranks[a] < ranks[b]) correctPairs += 1; });
+          });
+        }
+        const earned = row.pairPoints ? Math.round(correctPairs * row.pairPoints * 10) / 10 : correct ? row.exact : 0;
         points += earned;
-        details.push(`${row.label}: ${earned}/${row.exact} — your answer: ${escapeHtml(form.elements.namedItem(row.id).value)}; answer: ${row.correctOrder.join(" &lt; ")}`);
+        details.push(`${row.label}: ${formatPoints(earned)}/${row.exact}${row.pairPoints ? ` (${correctPairs}/15 pairs correct)` : ""} — your answer: ${escapeHtml(form.elements.namedItem(row.id).value)}; answer: ${row.correctOrder.join(" &lt; ")}`);
       } else {
         const selected = Number(form.elements.namedItem(row.id).value);
         const earned = row.credits ? row.credits[selected] : selected === row.correct ? row.exact : 0;
-        const waiting = row.partialPending?.includes(selected) ? 1 : 0;
-        pending += waiting;
         points += earned;
         const full = row.credits ? row.options.filter((_, i) => row.credits[i] === row.exact) : [row.options[row.correct]];
-        details.push(`${row.label}: ${formatPoints(earned)}${waiting ? "–1 (partial credit pending staff confirmation)" : ""}/${formatPoints(row.exact)} — your answer: ${row.options[selected]}; full-credit answer${full.length > 1 ? "s" : ""}: ${full.join(" or ")}`);
+        details.push(`${row.label}: ${formatPoints(earned)}/${formatPoints(row.exact)} — your answer: ${row.options[selected]}; full-credit answer${full.length > 1 ? "s" : ""}: ${full.join(" or ")}`);
       }
     });
-    return { points, pending, details, status: points === question.points ? "correct" : points > 0 || pending > 0 ? "partial" : "incorrect" };
+    return { points, details, status: points === question.points ? "correct" : points > 0 ? "partial" : "incorrect" };
   }
 
   function renderFeedback(question, grade) {
@@ -271,15 +275,13 @@
     if (!validateRows() || !form.reportValidity()) return;
     if (!window.confirm("Submit now and reveal the complete answer key?")) return;
     let total = 0;
-    let pending = 0;
     questions.forEach((question) => {
       const grade = gradeQuestion(question);
       total += grade.points;
-      pending += grade.pending;
       renderFeedback(question, grade);
     });
-    scoreElement.textContent = `${formatPoints(total)} / ${totalPoints} (${Math.round((total / totalPoints) * 100)}%)${pending ? ` + up to ${pending} point pending review` : ""}`;
-    scoreSummary.textContent = pending ? "Q4(b), 16 epochs: the reference plot overlaps the 20% and 50% WSD curves. The possible 1-point partial credit needs staff confirmation; it has not been marked wrong or automatically awarded." : "Review the explanations below and compare them with your assignment evidence and rationale. Q7 does not allow rationale credit.";
+    scoreElement.textContent = `${formatPoints(total)} / ${totalPoints} (${Math.round((total / totalPoints) * 100)}%)`;
+    scoreSummary.textContent = "Review the explanations below and compare them with your assignment evidence and rationale. Q7 earns 0.8 points per correctly ordered pair and does not allow rationale credit.";
     form.querySelectorAll("input, textarea, button[type='submit']").forEach((control) => { control.disabled = true; });
     clearDraft();
     results.hidden = false;
